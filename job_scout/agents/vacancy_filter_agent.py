@@ -6,7 +6,9 @@ from job_scout.navigation.tools import JobLink, MatchingVacancies
 class VacancyFilterAgent:
     """Identifies vacancies that semantically match the search criteria."""
 
-    def __init__(self, llm: BaseChatModel, keywords: str, location: str, language: str) -> None:
+    def __init__(
+        self, llm: BaseChatModel, keywords: str, location: str, language: str
+    ) -> None:
         self.llm = llm
         self.keywords = keywords
         self.location = location
@@ -33,10 +35,7 @@ class VacancyFilterAgent:
         - Preferred language: {self.language}
 
         Candidate vacancies:
-        {[
-            {"url": job.url, "text": job.text}
-            for job in job_links
-        ]}
+        {[{"url": job.url, "text": job.text} for job in job_links]}
 
         Your task is to identify ALL potentially relevant vacancies.
 

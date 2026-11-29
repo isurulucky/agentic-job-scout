@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
+
 from job_scout.navigation.tools import JobLink
+
 
 class WebsiteNavigationResult(BaseModel):
     url: str
@@ -8,6 +10,7 @@ class WebsiteNavigationResult(BaseModel):
     page_states: list[dict] = Field(default_factory=list)
     result_count: int = 0
     termination_reason: str = "unknown"
+
 
 def normalize_job_links(result: object) -> list[JobLink]:
     """Validate and normalize a list of job vacancy links."""
@@ -20,6 +23,7 @@ def normalize_job_links(result: object) -> list[JobLink]:
         item if isinstance(item, JobLink) else JobLink.model_validate(item)
         for item in result
     ]
+
 
 def normalize_value(text: str) -> str:
     return " ".join(str(text).casefold().split())

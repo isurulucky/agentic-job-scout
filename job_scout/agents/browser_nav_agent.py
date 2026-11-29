@@ -1,18 +1,20 @@
-import asyncio
 import json
 
-from playwright.async_api import async_playwright
-
 from langchain.chat_models import BaseChatModel
-from langchain_core.tools import StructuredTool
 from langchain_core.documents import Document
-from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import StructuredTool
+from playwright.async_api import async_playwright
 from pydantic import BaseModel
 
+from job_scout.navigation.nav_result import (
+    WebsiteNavigationResult,
+    normalize_job_links,
+    normalize_value,
+)
+from job_scout.navigation.tools import BrowserTools, JobLink
 from job_scout.storage.nav_experience_store import NavExperienceStore
 from job_scout.storage.nav_status_vec_store import NavigationStatusVectorStore
-from job_scout.navigation.tools import BrowserTools, JobLink
-from job_scout.navigation.nav_result import WebsiteNavigationResult, normalize_job_links, normalize_value
 
 
 def _serialize_default(obj: object) -> object:
@@ -20,12 +22,12 @@ def _serialize_default(obj: object) -> object:
     if isinstance(obj, BaseModel):
         return obj.model_dump()
 
-    raise TypeError(
-        f"Object of type {type(obj).__name__} is not JSON serializable"
-    )
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
 
 class BrowserNavigationAgent:
     """Navigate careers websites and extract candidate vacancy URLs."""
+
     def __init__(
         self,
         keywords: str,
@@ -33,10 +35,9 @@ class BrowserNavigationAgent:
         language: str,
         nav_vector_store: NavigationStatusVectorStore,
         nav_experience_store: NavExperienceStore,
-        llm:  BaseChatModel,
+        llm: BaseChatModel,
         max_iterations: int = 15,
-        navigation_timeout_millis: int = 30_000
-
+        navigation_timeout_millis: int = 30_000,
     ) -> None:
         self.keywords = keywords
         self.location = location
@@ -85,7 +86,7 @@ class BrowserNavigationAgent:
         """
 
     def _page_state_with_matching_nav_steps(
-        self, 
+        self,
         results: list[tuple[Document, float]],
     ) -> list[dict]:
 
@@ -106,11 +107,13 @@ class BrowserNavigationAgent:
             if not navigation_step.get("success", False):
                 continue
 
-            experiences.append({
-                "relevance": round(score, 3),
-                "page_state": document.page_content,
-                "navigation_step": navigation_step,
-            })
+            experiences.append(
+                {
+                    "relevance": round(score, 3),
+                    "page_state": document.page_content,
+                    "navigation_step": navigation_step,
+                }
+            )
 
         return experiences
 
@@ -156,10 +159,7 @@ class BrowserNavigationAgent:
                         except Exception as exc:
                             termination_reason = "navigation_error"
 
-                            print(
-                                f"[!] Page load error for "
-                                f"{target_url}: {exc}"
-                            )
+                            print(f"[!] Page load error for {target_url}: {exc}")
 
                             navigation_results.append(
                                 WebsiteNavigationResult(
@@ -196,10 +196,7 @@ class BrowserNavigationAgent:
 
                         llm_with_tools = self.llm.bind_tools(tools)
 
-                        tools_map = {
-                            tool.name: tool
-                            for tool in tools
-                        }
+                        tools_map = {tool.name: tool for tool in tools}
 
                         system_message = SystemMessage(
                             content=self._build_system_prompt()
@@ -207,8 +204,7 @@ class BrowserNavigationAgent:
 
                         initial_message = HumanMessage(
                             content=(
-                                "Begin by observing the page state "
-                                f"at {target_url}."
+                                f"Begin by observing the page state at {target_url}."
                             )
                         )
 
@@ -328,17 +324,13 @@ class BrowserNavigationAgent:
 
                                     # Determine whether the entered value
                                     # represents a search parameter.
-                                    if (
-                                        value
-                                        and normalized_value
-                                        == normalize_value(self.keywords)
+                                    if value and normalized_value == normalize_value(
+                                        self.keywords
                                     ):
                                         stored_value = "{{keywords}}"
 
-                                    elif (
-                                        value
-                                        and normalized_value
-                                        == normalize_value(self.location)
+                                    elif value and normalized_value == normalize_value(
+                                        self.location
                                     ):
                                         stored_value = "{{location}}"
 
@@ -353,31 +345,23 @@ class BrowserNavigationAgent:
                                     else:
                                         stored_value = value
 
-                                    elements = current_page_state.get(
-                                        "elements", []
-                                    )
+                                    elements = current_page_state.get("elements", [])
 
                                     matched_element = next(
                                         (
                                             element
                                             for element in elements
-                                            if element.get("element_id")
-                                            == element_id
+                                            if element.get("element_id") == element_id
                                         ),
                                         None,
                                     )
 
                                     if matched_element:
-                                        element_name = matched_element.get(
-                                            "name", ""
-                                        )
-                                        element_type = matched_element.get(
-                                            "type", ""
-                                        )
+                                        element_name = matched_element.get("name", "")
+                                        element_type = matched_element.get("type", "")
                                     else:
                                         element_name = (
-                                            f"Unknown element "
-                                            f"(element_id={element_id})"
+                                            f"Unknown element (element_id={element_id})"
                                         )
 
                                     if action == "click":
@@ -400,9 +384,7 @@ class BrowserNavigationAgent:
                                         interaction_description = str(action)
 
                                 try:
-                                    tool_result = await chosen_tool.ainvoke(
-                                        tool_args
-                                    )
+                                    tool_result = await chosen_tool.ainvoke(tool_args)
 
                                     if tool_name == self._page_state_tool:
                                         # Save the latest page state so that
@@ -418,10 +400,8 @@ class BrowserNavigationAgent:
                                         )
 
                                         if similar_states:
-                                            page_state_and_nav_steps = (
-                                                self._page_state_with_matching_nav_steps(
-                                                    similar_states
-                                                )
+                                            page_state_and_nav_steps = self._page_state_with_matching_nav_steps(
+                                                similar_states
                                             )
                                             if page_state_and_nav_steps:
                                                 print(
@@ -430,7 +410,9 @@ class BrowserNavigationAgent:
                                                     f"relevant navigation steps."
                                                 )
 
-                                                print(f"\n[*] Page state and nav step #1: {page_state_and_nav_steps[0]}")
+                                                print(
+                                                    f"\n[*] Page state and nav step #1: {page_state_and_nav_steps[0]}"
+                                                )
 
                                     elif tool_name == self._interact_tool:
                                         # Capture the page state preceding the
@@ -487,9 +469,7 @@ class BrowserNavigationAgent:
                                         )
 
                                         for job_link in extracted_links:
-                                            site_candidates[job_link.url] = (
-                                                job_link
-                                            )
+                                            site_candidates[job_link.url] = job_link
 
                                         tool_result = extracted_links
 
@@ -578,9 +558,7 @@ class BrowserNavigationAgent:
                             # assistant tool-call message and its responses.
                             # This prevents previous page states from accumulating.
                             messages = (
-                                base_messages
-                                + [ai_msg]
-                                + iteration_tool_messages
+                                base_messages + [ai_msg] + iteration_tool_messages
                             )
 
                             if extraction_completed:
@@ -613,9 +591,7 @@ class BrowserNavigationAgent:
                     except Exception as exc:
                         termination_reason = "site_error"
 
-                        print(
-                            f"[!] Failed to process {target_url}: {exc}"
-                        )
+                        print(f"[!] Failed to process {target_url}: {exc}")
 
                         # Preserve a result even when processing this site fails.
                         navigation_results.append(

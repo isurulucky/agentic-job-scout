@@ -1,16 +1,15 @@
 import argparse
 import asyncio
-from datetime import date
-from langchain.chat_models import init_chat_model
 
 from job_scout.agents.browser_nav_agent import BrowserNavigationAgent
-from job_scout.navigation.experience_based_nav import ExperienceBasedNavigator
+from job_scout.agents.vacancy_filter_agent import VacancyFilterAgent
 from job_scout.model_factory import create_llm
+from job_scout.navigation.experience_based_nav import ExperienceBasedNavigator
+from job_scout.navigation.tools import JobLink
 from job_scout.storage.nav_experience_store import NavExperienceStore
 from job_scout.storage.nav_status_vec_store import NavigationStatusVectorStore
-from job_scout.agents.vacancy_filter_agent import VacancyFilterAgent
 from job_scout.url_finder import find_candidate_urls, identify_framework
-from job_scout.navigation.tools import JobLink
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -60,11 +59,7 @@ def parse_args() -> argparse.Namespace:
 async def main() -> None:
     args = parse_args()
 
-    target_urls = [
-        url.strip()
-        for url in args.urls.split(",")
-        if url.strip()
-    ]
+    target_urls = [url.strip() for url in args.urls.split(",") if url.strip()]
 
     if not target_urls:
         raise SystemExit("Error: provide at least one vacancy site URL.")
@@ -88,8 +83,7 @@ async def main() -> None:
 
         if previous_records:
             experiences[target_url] = [
-                record["experiences"]
-                for record in previous_records
+                record["experiences"] for record in previous_records
             ]
             target_urls_with_exp.append(target_url)
         else:
@@ -115,7 +109,6 @@ async def main() -> None:
         headless=args.headless,
     )
 
-
     # Identify websites requiring LLM navigation.
     failed_urls = [
         result.url
@@ -126,11 +119,8 @@ async def main() -> None:
         )
     ]
 
-
     if failed_urls:
-        deleted_count = nav_experience_store.delete_by_target_urls(
-            failed_urls
-        )
+        deleted_count = nav_experience_store.delete_by_target_urls(failed_urls)
 
         print(
             f"\n[*] Deleted {deleted_count} failed navigation experiences "
@@ -151,10 +141,9 @@ async def main() -> None:
     urls_for_agent = target_urls_without_exp + failed_urls
     target_url_to_framework: dict[str, str] = dict()
 
-    for url in urls_for_agent: 
+    for url in urls_for_agent:
         framework = identify_framework(url)
         target_url_to_framework[url] = framework
-
 
     agentic_nav_results = await browser_nav_agent.run(
         target_url_to_framework=target_url_to_framework,
@@ -199,10 +188,7 @@ async def main() -> None:
                 framework=framework,
                 page_states=stored_states,
             )
-            print(
-                f"\n[*] Stored navigation experience for "
-                f"{result.url} ({framework})."
-            )
+            print(f"\n[*] Stored navigation experience for {result.url} ({framework}).")
 
         links.extend(result.job_links)
 
@@ -211,15 +197,11 @@ async def main() -> None:
 
     # Filter candidates deterministically using URL patterns and ATS domains.
     candidate_links = find_candidate_urls(
-        [
-            {"url": link.url, "text": link.text}
-            for link in links
-        ]
+        [{"url": link.url, "text": link.text} for link in links]
     )
 
     filtered_links = [
-        JobLink(url=link["url"], text=link["text"])
-        for link in candidate_links
+        JobLink(url=link["url"], text=link["text"]) for link in candidate_links
     ]
 
     print(
@@ -227,9 +209,9 @@ async def main() -> None:
         f"{len(filtered_links)} candidates remain after URL filtering."
     )
 
-    # for link in filtered_links: 
+    # for link in filtered_links:
     #     print(f"{link.url}\n{link.text}\n------------------")
-        
+
     # Identify semantically matching vacancies.
     filtering_agent = VacancyFilterAgent(
         llm=llm,
@@ -248,4 +230,3 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
-

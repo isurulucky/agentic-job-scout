@@ -31,12 +31,14 @@ class NavigationStatusVectorStore:
             if element.get("name")
         ]
 
-        return "\n".join([
-            f"URL: {page_state.get('url', '')}",
-            f"Title: {page_state.get('title', '')}",
-            "Visible elements:",
-            *element_descriptions,
-        ])
+        return "\n".join(
+            [
+                f"URL: {page_state.get('url', '')}",
+                f"Title: {page_state.get('title', '')}",
+                "Visible elements:",
+                *element_descriptions,
+            ]
+        )
 
     def add(
         self,
@@ -75,11 +77,7 @@ class NavigationStatusVectorStore:
             )
 
     def retrieve(
-        self,
-        page_state: dict,
-        framework: str,
-        k: int = 5,
-        relevance_score: float = 0.9
+        self, page_state: dict, framework: str, k: int = 5, relevance_score: float = 0.9
     ) -> list[tuple[Document, float]]:
         """Retrieve similar page states, preferring the same framework."""
 
@@ -100,9 +98,7 @@ class NavigationStatusVectorStore:
             )
 
         results = [
-                (document, score)
-                for document, score in results
-                if score >= relevance_score
-            ]
+            (document, score) for document, score in results if score >= relevance_score
+        ]
 
         return results

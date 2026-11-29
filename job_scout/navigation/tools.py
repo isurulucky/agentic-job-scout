@@ -1,13 +1,14 @@
-import json
-from pydantic import BaseModel, Field
 from playwright.async_api import Page
-from langchain_core.language_models.chat_models import BaseChatModel
+from pydantic import BaseModel, Field
+
 from job_scout.url_finder import find_candidate_urls
 
 
 class JobLink(BaseModel):
     url: str = Field(description="The full URL of the job vacancy.")
-    text: str = Field(description="The visible anchor text or title of the vacancy link.")
+    text: str = Field(
+        description="The visible anchor text or title of the vacancy link."
+    )
 
 
 class BrowserTools:
@@ -59,10 +60,7 @@ class BrowserTools:
         self.state_version += 1
         self.state_valid = True
 
-        print(
-            f"\n[*] Retrieving page state "
-            f"(version {self.state_version})"
-        )
+        print(f"\n[*] Retrieving page state (version {self.state_version})")
 
         js_script = """
         (startId) => {
@@ -369,9 +367,7 @@ class BrowserTools:
         """
 
         main_frame = self.page.main_frame
-        frames = [main_frame] + [
-            f for f in self.page.frames if f is not main_frame
-        ]
+        frames = [main_frame] + [f for f in self.page.frames if f is not main_frame]
 
         self._element_frames = {}
         elements = []
@@ -379,9 +375,7 @@ class BrowserTools:
         next_id = 1
 
         for frame in frames:
-            if frame is not main_frame and not await self._frame_is_visible(
-                frame
-            ):
+            if frame is not main_frame and not await self._frame_is_visible(frame):
                 continue
 
             try:
@@ -425,11 +419,7 @@ class BrowserTools:
             return False
 
     async def interact(
-        self,
-        state_version: int,
-        element_id: int,
-        action: str,
-        value: str = ""
+        self, state_version: int, element_id: int, action: str, value: str = ""
     ) -> dict:
         """
         Interacts with an element from the current page state.
@@ -480,7 +470,7 @@ class BrowserTools:
                     f"State {state_version} is stale. "
                     f"Current state is {self.state_version}."
                 ),
-                "next_step": "get_page_state"
+                "next_step": "get_page_state",
             }
 
         action = (action or "").strip().lower()
@@ -488,20 +478,13 @@ class BrowserTools:
         try:
             # Elements may live in an iframe; Playwright CSS locators
             # already pierce open shadow roots.
-            frame = self._element_frames.get(
-                element_id, self.page.main_frame
-            )
+            frame = self._element_frames.get(element_id, self.page.main_frame)
 
-            locator = frame.locator(
-                f"[element-id='{element_id}']"
-            ).first
+            locator = frame.locator(f"[element-id='{element_id}']").first
 
             # Check existence first: evaluate() on a missing element would
             # block for the full default timeout (30s) before failing.
-            visible = (
-                await locator.count() > 0
-                and await locator.is_visible()
-            )
+            visible = await locator.count() > 0 and await locator.is_visible()
 
             # Visually hidden checkbox/radio inputs driven by a visible
             # label are tagged 'element-proxy' by get_page_state.
@@ -519,10 +502,8 @@ class BrowserTools:
                     "action": action,
                     "navigation": None,
                     "error": "ELEMENT_NOT_FOUND",
-                    "message": (
-                        f"Element ID {element_id} was not found."
-                    ),
-                    "next_step": "get_page_state"
+                    "message": (f"Element ID {element_id} was not found."),
+                    "next_step": "get_page_state",
                 }
 
             target = await locator.evaluate("""
@@ -569,33 +550,26 @@ class BrowserTools:
                 await locator.check(timeout=5000, force=is_proxy)
 
             elif action == "select":
-                if await locator.evaluate(
-                    "(el) => el.tagName.toLowerCase()"
-                ) != "select":
+                if (
+                    await locator.evaluate("(el) => el.tagName.toLowerCase()")
+                    != "select"
+                ):
                     return {
                         "success": False,
                         "element_id": element_id,
                         "action": action,
                         "navigation": None,
                         "error": "NOT_NATIVE_SELECT",
-                        "message": (
-                            "Only native dropdowns support 'select'."
-                        ),
-                        "next_step": "get_page_state"
+                        "message": ("Only native dropdowns support 'select'."),
+                        "next_step": "get_page_state",
                     }
 
                 try:
-                    await locator.select_option(
-                        label=value,
-                        timeout=5000
-                    )
+                    await locator.select_option(label=value, timeout=5000)
                 except Exception:
                     # The agent may pass the option's value instead of
                     # its visible label.
-                    await locator.select_option(
-                        value=value,
-                        timeout=5000
-                    )
+                    await locator.select_option(value=value, timeout=5000)
 
             else:
                 return {
@@ -605,10 +579,9 @@ class BrowserTools:
                     "navigation": None,
                     "error": "INVALID_ACTION",
                     "message": (
-                        f"Unknown action '{action}'. "
-                        "Use click, fill, check, or select."
+                        f"Unknown action '{action}'. Use click, fill, check, or select."
                     ),
-                    "next_step": "get_page_state"
+                    "next_step": "get_page_state",
                 }
 
             # The DOM may have changed: any action invalidates the state.
@@ -617,12 +590,8 @@ class BrowserTools:
             # Let navigation / SPA re-rendering settle so the URL read below
             # and the next get_page_state() see the post-action page.
             try:
-                await self.page.wait_for_load_state(
-                    "domcontentloaded", timeout=5000
-                )
-                await self.page.wait_for_load_state(
-                    "networkidle", timeout=3000
-                )
+                await self.page.wait_for_load_state("domcontentloaded", timeout=5000)
+                await self.page.wait_for_load_state("networkidle", timeout=3000)
             except Exception:
                 # Pages with long-polling/analytics may never go idle.
                 pass
@@ -634,16 +603,13 @@ class BrowserTools:
                 "element_id": element_id,
                 "action": action,
                 "navigation": (
-                    {
-                        "from": prev_url,
-                        "to": current_url
-                    }
+                    {"from": prev_url, "to": current_url}
                     if current_url != prev_url
                     else None
                 ),
                 "error": None,
                 "message": None,
-                "next_step": "get_page_state"
+                "next_step": "get_page_state",
             }
 
         except Exception as e:
@@ -659,10 +625,9 @@ class BrowserTools:
                 "navigation": None,
                 "error": "INTERACTION_FAILED",
                 "message": (
-                    f"Failed to perform '{action}' "
-                    f"on element_id {element_id}: {str(e)}"
+                    f"Failed to perform '{action}' on element_id {element_id}: {str(e)}"
                 ),
-                "next_step": "get_page_state"
+                "next_step": "get_page_state",
             }
 
     async def extract_urls(self) -> list[JobLink]:
@@ -710,9 +675,8 @@ class BrowserTools:
         raw_links = []
 
         for frame in self.page.frames:
-            if (
-                frame is not self.page.main_frame
-                and not await self._frame_is_visible(frame)
+            if frame is not self.page.main_frame and not await self._frame_is_visible(
+                frame
             ):
                 continue
 
@@ -732,19 +696,13 @@ class BrowserTools:
                 unique_links[url] = text
 
         # Convert to dictionaries
-        links = [
-            {"url": url, "text": text}
-            for url, text in unique_links.items()
-        ]
+        links = [{"url": url, "text": text} for url, text in unique_links.items()]
 
         # Filter using URL patterns and ATS domains
         links = find_candidate_urls(links)
 
         # Convert to JobLink instances
-        job_links = [
-            JobLink(url=link["url"], text=link["text"])
-            for link in links
-        ]
+        job_links = [JobLink(url=link["url"], text=link["text"]) for link in links]
 
         print(f"\n[*] Extracted {len(job_links)} matching links.")
 

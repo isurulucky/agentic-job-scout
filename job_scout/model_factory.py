@@ -1,7 +1,8 @@
 from langchain.chat_models import BaseChatModel
+from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
+
 
 def create_llm(provider: str, model: str, **kwargs) -> BaseChatModel:
     if provider == "openai":
@@ -15,9 +16,9 @@ def create_llm(provider: str, model: str, **kwargs) -> BaseChatModel:
         return ChatAnthropic(
             model_name=model,
             thinking={"type": "adaptive"},
-            output_config={"effort": "medium"},            
+            output_config={"effort": "medium"},
             timeout=None,
-            stop=None
+            stop=None,
         )
 
     elif provider == "google":

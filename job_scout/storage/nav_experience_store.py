@@ -1,7 +1,6 @@
 import json
 import sqlite3
 import uuid
-
 from typing import Any
 
 
@@ -213,7 +212,7 @@ class NavExperienceStore:
             "experiences": json.loads(row["experiences"]),
             "created_at": row["created_at"],
         }
-    
+
     def delete(self, experience_uuid: str) -> bool:
         """
         Delete a stored navigation experience by UUID.
@@ -231,7 +230,7 @@ class NavExperienceStore:
             )
 
             return cursor.rowcount > 0
-        
+
     def delete_by_target_urls(self, target_urls: list[str]) -> int:
         """
         Delete stored experiences associated with the given target URLs.
@@ -319,12 +318,15 @@ class NavExperienceStore:
                     ),
                 )
 
-            stored_states.append({
-                **page_state,
-                "uuid": state_uuid,
-            })
+            stored_states.append(
+                {
+                    **page_state,
+                    "uuid": state_uuid,
+                }
+            )
 
         return stored_states
+
 
 def delete_page_states(self, experience_uuid: str) -> int:
     """

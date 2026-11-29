@@ -1,8 +1,11 @@
-from job_scout.navigation.tools import BrowserTools, JobLink
-from job_scout.navigation.nav_result import WebsiteNavigationResult, normalize_job_links
-from playwright.async_api import async_playwright
 import re
 import unicodedata
+
+from playwright.async_api import async_playwright
+
+from job_scout.navigation.nav_result import WebsiteNavigationResult, normalize_job_links
+from job_scout.navigation.tools import BrowserTools, JobLink
+
 
 def normalize_element_name(name: str) -> str:
     """Normalize element names for reliable comparison."""
@@ -10,22 +13,22 @@ def normalize_element_name(name: str) -> str:
 
     # Replace Unicode punctuation with spaces.
     name = "".join(
-        " " if unicodedata.category(char).startswith("P") else char
-        for char in name
+        " " if unicodedata.category(char).startswith("P") else char for char in name
     )
 
     # Collapse consecutive whitespace and trim.
     return re.sub(r"\s+", " ", name).strip()
 
+
 class ExperienceBasedNavigator:
     """Navigate careers websites deterministically and extract candidate vacancy URLs based on previous experience."""
+
     def __init__(
         self,
         keywords: str,
         location: str,
         language: str,
-        navigation_timeout_millis: int = 30_000
-
+        navigation_timeout_millis: int = 30_000,
     ) -> None:
         self.keywords = keywords
         self.location = location
@@ -38,7 +41,6 @@ class ExperienceBasedNavigator:
         experiences: dict[str, list[dict]],
         headless: bool = False,
     ) -> list[WebsiteNavigationResult]:
-
         """Navigate target websites by deterministically replaying stored experiences."""
 
         navigation_results: list[WebsiteNavigationResult] = []
@@ -48,7 +50,6 @@ class ExperienceBasedNavigator:
 
             try:
                 for target_url in target_urls:
-
                     stored_experience = (experiences or {}).get(target_url)
 
                     if not stored_experience:
@@ -79,7 +80,6 @@ class ExperienceBasedNavigator:
 
                     # Try experiences in order until one succeeds.
                     for experience_index, experience in enumerate(stored_experience):
-
                         print(f"Previous nav experience #1: {stored_experience[0]}")
 
                         print(
@@ -111,12 +111,9 @@ class ExperienceBasedNavigator:
                             browser_tools = BrowserTools(page)
 
                             # Always obtain the initial page state.
-                            current_page_state = (
-                                await browser_tools.get_page_state()
-                            )
+                            current_page_state = await browser_tools.get_page_state()
 
                             for step in experience.get("steps", []):
-
                                 # Replay only previously successful interactions.
                                 if not step.get("success", False):
                                     continue
@@ -129,7 +126,6 @@ class ExperienceBasedNavigator:
                                     interaction.lower() == "extract vacancy links"
                                     or stored_type == "listing"
                                 ):
-
                                     extracted_links = normalize_job_links(
                                         await browser_tools.extract_urls()
                                     )
@@ -144,12 +140,14 @@ class ExperienceBasedNavigator:
                                     for job_link in extracted_links:
                                         site_candidates[job_link.url] = job_link
 
-                                    navigation_steps.append({
-                                        "element": element_name,
-                                        "type": stored_type,
-                                        "interaction": interaction,
-                                        "success": True,
-                                    })
+                                    navigation_steps.append(
+                                        {
+                                            "element": element_name,
+                                            "type": stored_type,
+                                            "interaction": interaction,
+                                            "success": True,
+                                        }
+                                    )
 
                                     extraction_completed = True
                                     termination_reason = "extraction_complete"
@@ -164,9 +162,7 @@ class ExperienceBasedNavigator:
                                 normalized_elements = [
                                     (
                                         element,
-                                        normalize_element_name(
-                                            element.get("name", "")
-                                        ),
+                                        normalize_element_name(element.get("name", "")),
                                     )
                                     for element in elements
                                 ]
@@ -219,14 +215,14 @@ class ExperienceBasedNavigator:
 
                                 elif interaction.startswith("Enter text: "):
                                     action = "fill"
-                                    value = interaction[len("Enter text: "):]
+                                    value = interaction[len("Enter text: ") :]
 
                                 elif interaction == "Check":
                                     action = "check"
 
                                 elif interaction.startswith("Select option: "):
                                     action = "select"
-                                    value = interaction[len("Select option: "):]
+                                    value = interaction[len("Select option: ") :]
 
                                 else:
                                     failure_message = (
@@ -237,8 +233,7 @@ class ExperienceBasedNavigator:
 
                                 # Resolve parameter placeholders using the current search criteria.
                                 value = (
-                                    value
-                                    .replace("{{keywords}}", self.keywords)
+                                    value.replace("{{keywords}}", self.keywords)
                                     .replace("{{location}}", self.location)
                                     .replace("{{language}}", self.language)
                                 )
@@ -249,7 +244,6 @@ class ExperienceBasedNavigator:
                                 for candidate_index, candidate in enumerate(
                                     matching_elements
                                 ):
-
                                     # Use the latest page state and resolve the
                                     # candidate again after any previous failure.
                                     if candidate_index > 0:
@@ -267,11 +261,10 @@ class ExperienceBasedNavigator:
                                             if (
                                                 normalize_element_name(
                                                     element.get("name", "")
-                                                ) == candidate_name
-                                                and element.get("type") == stored_type
-                                                and not element.get(
-                                                    "disabled", False
                                                 )
+                                                == candidate_name
+                                                and element.get("type") == stored_type
+                                                and not element.get("disabled", False)
                                                 and element.get("visible", True)
                                             )
                                         ]
@@ -297,12 +290,14 @@ class ExperienceBasedNavigator:
                                         if tool_result.get("success", False):
                                             interaction_succeeded = True
 
-                                            navigation_steps.append({
-                                                "element": element_name,
-                                                "type": candidate.get("type", ""),
-                                                "interaction": interaction,
-                                                "success": True,
-                                            })
+                                            navigation_steps.append(
+                                                {
+                                                    "element": element_name,
+                                                    "type": candidate.get("type", ""),
+                                                    "interaction": interaction,
+                                                    "success": True,
+                                                }
+                                            )
 
                                             await page.wait_for_timeout(3000)
 
@@ -328,7 +323,10 @@ class ExperienceBasedNavigator:
                                     except Exception as exc:
                                         error_message = str(exc)
 
-                                        if "Execution context was destroyed" in error_message:
+                                        if (
+                                            "Execution context was destroyed"
+                                            in error_message
+                                        ):
                                             print(
                                                 f"\n[*] Navigation detected after interacting with "
                                                 f"'{candidate.get('name', '')}'."
@@ -340,19 +338,25 @@ class ExperienceBasedNavigator:
                                                     timeout=10000,
                                                 )
                                             except Exception as e:
-                                                print(f"[!] Page re-load failed in after context destroyed: {e}")
+                                                print(
+                                                    f"[!] Page re-load failed in after context destroyed: {e}"
+                                                )
 
-                                            current_page_state = await browser_tools.get_page_state()
+                                            current_page_state = (
+                                                await browser_tools.get_page_state()
+                                            )
 
                                             # Treat the interaction as successful if navigation occurred.
                                             interaction_succeeded = True
 
-                                            navigation_steps.append({
-                                                "element": element_name,
-                                                "type": candidate.get("type", ""),
-                                                "interaction": interaction,
-                                                "success": True,
-                                            })
+                                            navigation_steps.append(
+                                                {
+                                                    "element": element_name,
+                                                    "type": candidate.get("type", ""),
+                                                    "interaction": interaction,
+                                                    "success": True,
+                                                }
+                                            )
                                             break
 
                                         print(
@@ -389,9 +393,7 @@ class ExperienceBasedNavigator:
                                 await context.close()
 
                         if failure_message:
-                            print(
-                                f"\n[!] Experience replay failed: {failure_message}"
-                            )
+                            print(f"\n[!] Experience replay failed: {failure_message}")
 
                         final_result = WebsiteNavigationResult(
                             url=target_url,

@@ -38,6 +38,7 @@ ATS_PLATFORMS = [
     "taleo.net",
 ]
 
+
 def find_candidate_urls(
     links: list[dict[str, str]],
 ) -> list[dict[str, str]]:
@@ -55,10 +56,7 @@ def find_candidate_urls(
         hostname = (parsed_url.hostname or "").lower()
         path = parsed_url.path.lower()
 
-        is_job_url = any(
-            pattern in path
-            for pattern in JOB_URL_PATTERNS
-        )
+        is_job_url = any(pattern in path for pattern in JOB_URL_PATTERNS)
 
         is_ats_url = any(
             hostname == platform or hostname.endswith("." + platform)
@@ -69,6 +67,7 @@ def find_candidate_urls(
             filtered_links.append(link)
 
     return filtered_links
+
 
 def identify_framework(url: str) -> str:
     """Identify the ATS platform from a URL, or return its custom domain."""
