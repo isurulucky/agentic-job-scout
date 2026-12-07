@@ -9,6 +9,7 @@ class WebsiteNavigationResult(BaseModel):
     experience: dict = Field(default_factory=dict)
     page_states: list[dict] = Field(default_factory=list)
     result_count: int = 0
+    iteration_count: int = -1
     termination_reason: str = "unknown"
 
 

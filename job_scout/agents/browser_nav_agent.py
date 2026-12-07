@@ -36,7 +36,7 @@ class BrowserNavigationAgent:
         nav_vector_store: NavigationStatusVectorStore,
         nav_experience_store: NavExperienceStore,
         llm: BaseChatModel,
-        max_iterations: int = 15,
+        max_iterations: int = 20,
         navigation_timeout_millis: int = 30_000,
     ) -> None:
         self.keywords = keywords
@@ -142,6 +142,9 @@ class BrowserNavigationAgent:
                     # Stores page states associated with navigation steps.
                     page_states: list[dict] = []
 
+                    # number of iterations taken for (an)a (un)successul result.
+                    iteration_count = 0
+
                     try:
                         context = await browser.new_context()
                         page = await context.new_page()
@@ -221,6 +224,7 @@ class BrowserNavigationAgent:
                                 f"\n--- Iteration "
                                 f"{iteration + 1}/{self.max_iterations} ---"
                             )
+                            iteration_count = iteration + 1
 
                             # Add retrieved experience guidance only to this
                             # invocation. Do not append it to persistent messages.
@@ -578,6 +582,7 @@ class BrowserNavigationAgent:
                                 job_links=site_links,
                                 result_count=len(site_links),
                                 termination_reason=termination_reason,
+                                iteration_count=iteration_count,
                                 experience={
                                     "target_url": target_url,
                                     "steps": navigation_steps,
@@ -600,6 +605,7 @@ class BrowserNavigationAgent:
                                 job_links=list(site_candidates.values()),
                                 result_count=len(site_candidates),
                                 termination_reason=termination_reason,
+                                iteration_count=iteration_count,
                                 experience={
                                     "target_url": target_url,
                                     "steps": navigation_steps,
