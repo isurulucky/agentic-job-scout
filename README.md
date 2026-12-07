@@ -40,11 +40,11 @@ The agent initially needed **11 iterations** to navigate Adyen's careers website
 
 **First run — 11 iterations**
 
-<img src="screenshots/across-runs-1.png" alt="First run" width="800">
+<img src="screenshots/across-runs-1.png" alt="First run" width="700">
 
 **Subsequent run — 9 iterations**
 
-<img src="screenshots/across-runs-2.png" alt="First run" width="800">
+<img src="screenshots/across-runs-2.png" alt="First run" width="700">
 
 ### 🔁 2. Learning Across Websites: Same ATS Platform
 
@@ -56,7 +56,7 @@ The result? Navigation reduced from **5 iterations to just 1**.
 
 **Cross-website learning — Greenhouse**
 
-<img src="screenshots/same-run.png" alt="Greenhouse.io cross-website learning" width="800">
+<img src="screenshots/same-run.png" alt="Greenhouse.io cross-website learning" width="700">
 
 ### The Learning Loop
 
