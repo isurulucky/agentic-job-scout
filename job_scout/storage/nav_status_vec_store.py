@@ -77,7 +77,7 @@ class NavigationStatusVectorStore:
             )
 
     def retrieve(
-        self, page_state: dict, framework: str, k: int = 5, relevance_score: float = 0.85
+        self, page_state: dict, framework: str, k: int = 5, relevance_score: float = 0.9
     ) -> list[tuple[Document, float]]:
         """Retrieve similar page states, preferring the same framework."""
 

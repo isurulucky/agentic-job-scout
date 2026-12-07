@@ -16,7 +16,7 @@ Agentic Job Scout uses a **multi-agent architecture**, where each component has 
 
 But here's where things get interesting...
 
-## 🧬 It Learns. It Remembers. It Gets Faster.
+## 📈 It Learns. It Remembers. It Gets Faster.
 
 Agentic Job Scout features **experience-based self-learning**.
 
@@ -26,9 +26,37 @@ Here's how the magic happens:
 
 1. 🧠 **Remember:** Retrieve previously stored navigation experiences for each target website.
 2. 🤖 **Replay:** If an experience exists, `ExperienceBasedNavigator` attempts to replay it using deterministic browser automation.
-3. 🔄 **Fallback:** If no experience exists, or replay fails, `BrowserNavigationAgent` takes over and explores the website using an LLM.
-4. 💾 **Learn:** Successful agentic navigation experiences are stored for future use.
+3. 🔄 **Fallback:** If no experience exists, or replay fails, `BrowserNavigationAgent` takes over and explores the website using an LLM, leveraging RAG to retrieve similar page states and relevant navigation steps from previously learned experiences.
+4. 💾 **Learn:** Successful navigation experiences are stored in full, with individual page states converted into vector embeddings. This enables both deterministic experience replay and RAG-based retrieval of similar navigation steps across websites.
 5. 🎯 **Filter:** Vacancy URLs are collected, filtered deterministically, and passed to `VacancyFilterAgent` for semantic matching.
+
+## 🧭 Navigation Gets Smarter (And Faster!)
+
+Agentic Job Scout doesn't just store navigation experiences. It uses them to improve subsequent navigation, reducing the number of LLM iterations needed to explore career websites.
+
+### 🔁 1. Learning Across Runs: Same Website
+
+The agent initially needed **11 iterations** to navigate Adyen's careers website. After saving and reusing its navigation experience, a subsequent run completed the same task in just **9 iterations**.
+
+**First run — 11 iterations**
+
+<img src="screenshots/across-runs-1.png" alt="First run" width="800">
+
+**Subsequent run — 9 iterations**
+
+<img src="screenshots/across-runs-2.png" alt="First run" width="800">
+
+### 🔁 2. Learning Across Websites: Same ATS Platform
+
+Navigation knowledge can also transfer between different companies using the same applicant tracking system (ATS).
+
+For example, both Lightning AI and Moloco use Greenhouse-hosted career pages. After navigating the first website, the agent can reuse relevant page-state experiences when exploring the second.
+
+The result? Navigation reduced from **5 iterations to just 1**.
+
+**Cross-website learning — Greenhouse**
+
+<img src="screenshots/same-run.png" alt="Greenhouse.io cross-website learning" width="800">
 
 ### The Learning Loop
 
@@ -66,7 +94,7 @@ Here's how the magic happens:
         🎉 Matching Vacancies!
 ```
 
-The navigation experiences live in a local **SQLite database**, so the application remembers what it learned even after it exits. No need to teach it the same website twice!
+Navigation experiences are stored in a local **SQLite database**, while individual page states are embedded using **HuggingFace Embeddings** and stored in **ChromaDB** for similarity-based retrieval. This gives Agentic Job Scout both deterministic experience replay and RAG-powered navigation knowledge. It remembers what it learned, even after it exits. No need to teach it the same website twice!
 
 ## 🛠️ Under the Hood
 
