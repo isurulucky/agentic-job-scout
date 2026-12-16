@@ -204,7 +204,7 @@ Now go make coffee. Your agent has a job to do. ☕
 
 ---
 
-**Tested with Python 3.11.**
+**Tested with Python 3.13.**
 
 ### Happy job hunting! 🎯
 
