@@ -9,7 +9,7 @@ class NavExperienceStore:
 
     MAX_RECORDS_PER_FRAMEWORK = 25
 
-    def __init__(self, db_path: str = "nav_experiences.db") -> None:
+    def __init__(self, db_path: str = "./datastores/nav_experiences.db") -> None:
         self.db_path = db_path
         self._initialize_db()
 

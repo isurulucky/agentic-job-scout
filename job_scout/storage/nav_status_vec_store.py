@@ -6,7 +6,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 class NavigationStatusVectorStore:
     def __init__(
         self,
-        persist_directory: str = "./chroma_db",
+        persist_directory: str = "./datastores/chroma_db",
         collection_name: str = "navigation_page_states",
         embedding_model: str = "intfloat/multilingual-e5-base",
     ):
