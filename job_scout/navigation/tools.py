@@ -11,58 +11,7 @@ class JobLink(BaseModel):
     )
 
 
-class BrowserTools:
-    def __init__(self, page: Page):
-        self.page = page
-        self.state_version = 0
-        self.state_valid = False
-        # element_id -> Frame that contains it (main frame or an iframe).
-        self._element_frames = {}
-
-    async def get_page_state(self) -> dict:
-        """Retrieves the current page state and assigns versioned element IDs.
-
-        Increments self.state_version and evaluates page state in the browser
-        context, annotating visible interactive elements with an
-        'element-id' DOM attribute.
-
-        Returns:
-            dict: A dictionary with the following structure:
-
-            {
-                "state_version": 1,
-                "url": "https://example.com/page",
-                "title": "Page Title",
-                "elements": [
-                    {
-                        "element_id": 1,
-                        "type": "button",
-                        "name": "Submit",
-                        "disabled": false
-                    }
-                ]
-            }
-
-            The `element_id`s are only valid for the returned state_version.
-
-            Type-specific properties:
-            - href: present for links.
-            - value, placeholder: present for text inputs.
-            - checked: present for checkboxes and radio buttons.
-            - options: present for dropdowns; contains at most 30 options.
-            - frame: present for elements inside an iframe (the frame URL).
-
-            Elements inside open shadow roots and visible iframes are
-            included. Element types: button, dropdown, checkbox, radio,
-            text_input, link, clickable (ARIA options/tabs/menu items).
-        """
-
-        self.state_version += 1
-        self.state_valid = True
-
-        print(f"\n[*] Retrieving page state (version {self.state_version})")
-
-        js_script = """
+_PAGE_STATE_JS = """
         (startId) => {
 
             // Collect the document and every open shadow root so elements
@@ -366,10 +315,116 @@ class BrowserTools:
         }
         """
 
+
+_EXTRACT_LINKS_JS = """
+        () => {
+            // Include links inside open shadow roots.
+            const roots = [document];
+
+            for (let i = 0; i < roots.length; i++) {
+                roots[i].querySelectorAll('*').forEach(el => {
+                    if (el.shadowRoot) roots[roots.length] = el.shadowRoot;
+                });
+            }
+
+            const links = roots.flatMap(root =>
+                Array.from(root.querySelectorAll('a[href]'))
+            );
+
+            return links
+                .map(a => ({
+                    text: (a.innerText || a.getAttribute('aria-label') || '')
+                        .trim()
+                        .replace(/\\s+/g, ' '),
+                    href: a.href
+                }))
+                .filter(item =>
+                    item.text.length > 0 &&
+                    item.href.startsWith('http')
+                );
+        }
+        """
+
+_ELEMENT_LABEL_JS = """
+            (el) => {
+                const label = el.id
+                    ? el.getRootNode().querySelector(
+                        `label[for="${CSS.escape(el.id)}"]`
+                    )
+                    : null;
+
+                return (
+                    label?.innerText ||
+                    el.closest('label')?.innerText ||
+                    el.getAttribute('aria-label') ||
+                    el.getAttribute('title') ||
+                    el.placeholder ||
+                    el.innerText ||
+                    el.value ||
+                    ''
+                )
+                .replace(/\\s+/g, ' ')
+                .trim()
+                .substring(0, 120);
+            }
+            """
+
+
+class BrowserTools:
+    def __init__(self, page: Page, settle_millis: int = 3000):
+        self.page = page
+        self.settle_millis = settle_millis
+        self.state_version = 0
+        self.state_valid = False
+        # element_id -> Frame that contains it (main frame or an iframe).
+        self._element_frames = {}
+
+    async def get_page_state(self) -> dict:
+        """Retrieves the current page state and assigns versioned element IDs.
+
+        Increments self.state_version and evaluates page state in the browser
+        context, annotating visible interactive elements with an
+        'element-id' DOM attribute.
+
+        Returns:
+            dict: A dictionary with the following structure:
+
+            {
+                "state_version": 1,
+                "url": "https://example.com/page",
+                "title": "Page Title",
+                "elements": [
+                    {
+                        "element_id": 1,
+                        "type": "button",
+                        "name": "Submit",
+                        "disabled": false
+                    }
+                ]
+            }
+
+            The `element_id`s are only valid for the returned state_version.
+
+            Type-specific properties:
+            - href: present for links.
+            - value, placeholder: present for text inputs.
+            - checked: present for checkboxes and radio buttons.
+            - options: present for dropdowns; contains at most 30 options.
+            - frame: present for elements inside an iframe (the frame URL).
+
+            Elements inside open shadow roots and visible iframes are
+            included. Element types: button, dropdown, checkbox, radio,
+            text_input, link, clickable (ARIA options/tabs/menu items).
+        """
+
+        self.state_version += 1
+
+        print(f"\n[*] Retrieving page state (version {self.state_version})")
+
         main_frame = self.page.main_frame
         frames = [main_frame] + [f for f in self.page.frames if f is not main_frame]
 
-        self._element_frames = {}
+        element_frames = {}
         elements = []
         main_state = None
         next_id = 1
@@ -379,7 +434,7 @@ class BrowserTools:
                 continue
 
             try:
-                state = await frame.evaluate(js_script, next_id)
+                state = await frame.evaluate(_PAGE_STATE_JS, next_id)
             except Exception as e:
                 if frame is main_frame:
                     raise
@@ -395,19 +450,21 @@ class BrowserTools:
                 if frame is not main_frame:
                     element["frame"] = frame.url
 
-                self._element_frames[element["element_id"]] = frame
+                element_frames[element["element_id"]] = frame
                 elements.append(element)
 
             next_id += len(state["elements"])
 
-        result = {
+        # Only mark the state usable once it was fully collected.
+        self._element_frames = element_frames
+        self.state_valid = True
+
+        return {
             "state_version": self.state_version,
             "url": main_state["url"],
             "title": main_state["title"],
             "elements": elements,
         }
-
-        return result
 
     @staticmethod
     async def _frame_is_visible(frame) -> bool:
@@ -417,6 +474,26 @@ class BrowserTools:
             return await handle.is_visible()
         except Exception:
             return False
+
+    @staticmethod
+    def _interact_result(
+        element_id: int,
+        action: str,
+        *,
+        error: str | None = None,
+        message: str | None = None,
+        navigation: dict | None = None,
+    ) -> dict:
+        """Build the response dict returned by `interact`."""
+        return {
+            "success": error is None,
+            "element_id": element_id,
+            "action": action,
+            "navigation": navigation,
+            "error": error,
+            "message": message,
+            "next_step": "get_page_state",
+        }
 
     async def interact(
         self, state_version: int, element_id: int, action: str, value: str = ""
@@ -460,18 +537,15 @@ class BrowserTools:
 
         # Reject stale state.
         if state_version != self.state_version or not self.state_valid:
-            return {
-                "success": False,
-                "element_id": element_id,
-                "action": action,
-                "navigation": None,
-                "error": "STALE_STATE",
-                "message": (
+            return self._interact_result(
+                element_id,
+                action,
+                error="STALE_STATE",
+                message=(
                     f"State {state_version} is stale. "
                     f"Current state is {self.state_version}."
                 ),
-                "next_step": "get_page_state",
-            }
+            )
 
         action = (action or "").strip().lower()
 
@@ -496,39 +570,14 @@ class BrowserTools:
             )
 
             if frame.is_detached() or not (visible or is_proxy):
-                return {
-                    "success": False,
-                    "element_id": element_id,
-                    "action": action,
-                    "navigation": None,
-                    "error": "ELEMENT_NOT_FOUND",
-                    "message": (f"Element ID {element_id} was not found."),
-                    "next_step": "get_page_state",
-                }
-
-            target = await locator.evaluate("""
-            (el) => {
-                const label = el.id
-                    ? el.getRootNode().querySelector(
-                        `label[for="${CSS.escape(el.id)}"]`
-                    )
-                    : null;
-
-                return (
-                    label?.innerText ||
-                    el.closest('label')?.innerText ||
-                    el.getAttribute('aria-label') ||
-                    el.getAttribute('title') ||
-                    el.placeholder ||
-                    el.innerText ||
-                    el.value ||
-                    ''
+                return self._interact_result(
+                    element_id,
+                    action,
+                    error="ELEMENT_NOT_FOUND",
+                    message=f"Element ID {element_id} was not found.",
                 )
-                .replace(/\\s+/g, ' ')
-                .trim()
-                .substring(0, 120);
-            }
-            """)
+
+            target = await locator.evaluate(_ELEMENT_LABEL_JS)
 
             print(
                 f"\n[*] Interacting "
@@ -540,49 +589,10 @@ class BrowserTools:
 
             prev_url = self.page.url
 
-            if action == "click":
-                await locator.click(timeout=5000, force=is_proxy)
+            failure = await self._perform_action(locator, action, value, is_proxy)
 
-            elif action == "fill":
-                await locator.fill(value, timeout=5000)
-
-            elif action == "check":
-                await locator.check(timeout=5000, force=is_proxy)
-
-            elif action == "select":
-                if (
-                    await locator.evaluate("(el) => el.tagName.toLowerCase()")
-                    != "select"
-                ):
-                    return {
-                        "success": False,
-                        "element_id": element_id,
-                        "action": action,
-                        "navigation": None,
-                        "error": "NOT_NATIVE_SELECT",
-                        "message": ("Only native dropdowns support 'select'."),
-                        "next_step": "get_page_state",
-                    }
-
-                try:
-                    await locator.select_option(label=value, timeout=5000)
-                except Exception:
-                    # The agent may pass the option's value instead of
-                    # its visible label.
-                    await locator.select_option(value=value, timeout=5000)
-
-            else:
-                return {
-                    "success": False,
-                    "element_id": element_id,
-                    "action": action,
-                    "navigation": None,
-                    "error": "INVALID_ACTION",
-                    "message": (
-                        f"Unknown action '{action}'. Use click, fill, check, or select."
-                    ),
-                    "next_step": "get_page_state",
-                }
+            if failure is not None:
+                return self._interact_result(element_id, action, **failure)
 
             # The DOM may have changed: any action invalidates the state.
             self.state_valid = False
@@ -598,19 +608,15 @@ class BrowserTools:
 
             current_url = self.page.url
 
-            return {
-                "success": True,
-                "element_id": element_id,
-                "action": action,
-                "navigation": (
+            return self._interact_result(
+                element_id,
+                action,
+                navigation=(
                     {"from": prev_url, "to": current_url}
                     if current_url != prev_url
                     else None
                 ),
-                "error": None,
-                "message": None,
-                "next_step": "get_page_state",
-            }
+            )
 
         except Exception as e:
             print(f"Error in interact: {str(e)} \n")
@@ -618,17 +624,52 @@ class BrowserTools:
             # A failed action may still have partially changed the page.
             self.state_valid = False
 
-            return {
-                "success": False,
-                "element_id": element_id,
-                "action": action,
-                "navigation": None,
-                "error": "INTERACTION_FAILED",
-                "message": (
+            return self._interact_result(
+                element_id,
+                action,
+                error="INTERACTION_FAILED",
+                message=(
                     f"Failed to perform '{action}' on element_id {element_id}: {str(e)}"
                 ),
-                "next_step": "get_page_state",
+            )
+
+    @staticmethod
+    async def _perform_action(
+        locator, action: str, value: str, is_proxy: bool
+    ) -> dict | None:
+        """Run the action; return error kwargs for `_interact_result` on rejection."""
+        if action == "click":
+            await locator.click(timeout=5000, force=is_proxy)
+
+        elif action == "fill":
+            await locator.fill(value, timeout=5000)
+
+        elif action == "check":
+            await locator.check(timeout=5000, force=is_proxy)
+
+        elif action == "select":
+            if await locator.evaluate("(el) => el.tagName.toLowerCase()") != "select":
+                return {
+                    "error": "NOT_NATIVE_SELECT",
+                    "message": "Only native dropdowns support 'select'.",
+                }
+
+            try:
+                await locator.select_option(label=value, timeout=5000)
+            except Exception:
+                # The agent may pass the option's value instead of
+                # its visible label.
+                await locator.select_option(value=value, timeout=5000)
+
+        else:
+            return {
+                "error": "INVALID_ACTION",
+                "message": (
+                    f"Unknown action '{action}'. Use click, fill, check, or select."
+                ),
             }
+
+        return None
 
     async def extract_urls(self) -> list[JobLink]:
         """Extract all visible links from the current page with their text and URL.
@@ -639,36 +680,7 @@ class BrowserTools:
 
         print("\n[*] Extracting links directly from DOM...")
 
-        await self.page.wait_for_timeout(3000)
-
-        js_extract = """
-        () => {
-            // Include links inside open shadow roots.
-            const roots = [document];
-
-            for (let i = 0; i < roots.length; i++) {
-                roots[i].querySelectorAll('*').forEach(el => {
-                    if (el.shadowRoot) roots[roots.length] = el.shadowRoot;
-                });
-            }
-
-            const links = roots.flatMap(root =>
-                Array.from(root.querySelectorAll('a[href]'))
-            );
-
-            return links
-                .map(a => ({
-                    text: (a.innerText || a.getAttribute('aria-label') || '')
-                        .trim()
-                        .replace(/\\s+/g, ' '),
-                    href: a.href
-                }))
-                .filter(item =>
-                    item.text.length > 0 &&
-                    item.href.startsWith('http')
-                );
-        }
-        """
+        await self.page.wait_for_timeout(self.settle_millis)
 
         # Collect from the main frame and every visible iframe
         # (job boards are frequently embedded).
@@ -681,7 +693,7 @@ class BrowserTools:
                 continue
 
             try:
-                raw_links.extend(await frame.evaluate(js_extract))
+                raw_links.extend(await frame.evaluate(_EXTRACT_LINKS_JS))
             except Exception as e:
                 print(f"[!] Skipping frame {frame.url}: {e}")
 
@@ -695,13 +707,11 @@ class BrowserTools:
             if url and url not in unique_links:
                 unique_links[url] = text
 
-        # Convert to dictionaries
-        links = [{"url": url, "text": text} for url, text in unique_links.items()]
-
         # Filter using URL patterns and ATS domains
-        links = find_candidate_urls(links)
+        links = find_candidate_urls(
+            [{"url": url, "text": text} for url, text in unique_links.items()]
+        )
 
-        # Convert to JobLink instances
         job_links = [JobLink(url=link["url"], text=link["text"]) for link in links]
 
         print(f"\n[*] Extracted {len(job_links)} matching links.")
