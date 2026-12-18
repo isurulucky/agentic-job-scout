@@ -113,7 +113,7 @@ Multiple reasoning-model providers are supported through a unified LangChain int
 
 The final matching vacancy URLs are printed to standard output.
 
-Ready to send your job-hunting sidekick to work?
+**Ready to send your job-hunting sidekick to work?**
 
 ## 🐳 The Docker Way (Recommended!)
 
