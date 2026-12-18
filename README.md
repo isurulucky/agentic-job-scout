@@ -105,6 +105,7 @@ A few familiar tools make all this possible:
 | 🐍 Python | Powers the application |
 | 🎭 Playwright | Handles browser automation |
 | 🦜 LangChain | Provides agent orchestration and LLM integration |
+| 🧬 Chroma | Stores individual pages as embeddings |
 | 🗄️ SQLite | Stores navigation experiences |
 | 🧠 OpenAI, Anthropic & Google Gemini | Provide the reasoning capabilities |
 
