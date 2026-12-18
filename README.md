@@ -113,9 +113,80 @@ Multiple reasoning-model providers are supported through a unified LangChain int
 
 The final matching vacancy URLs are printed to standard output.
 
-## 🏁 Get Started
-
 Ready to send your job-hunting sidekick to work?
+
+## 🐳 The Docker Way (Recommended!)
+
+Don't fancy setting up Python environments, installing browser dependencies, or wrestling with Chromium? We've got you covered!
+
+Agentic Job Scout can run inside Docker, with all its dependencies and browser automation requirements packaged neatly into a container.
+
+### 1. Build the Docker image
+
+From the project root, run:
+
+```bash
+docker build -t agentic-job-scout .
+```
+
+That's it! Your job-hunting sidekick now has its own little home.
+
+### 2. Configure your API key
+
+Pass your chosen LLM provider's API key as an environment variable when starting the container.
+
+For OpenAI:
+
+```bash
+-e OPENAI_API_KEY=<YOUR_API_KEY>
+```
+
+For Anthropic:
+
+```bash
+-e ANTHROPIC_API_KEY=<YOUR_API_KEY>
+```
+
+### 3. Launch the job hunt 🚀
+
+Run Agentic Job Scout using:
+
+```bash
+docker run --rm \
+  -v "$HOME/jscout_datastore:/app/datastores" \
+  -e OPENAI_API_KEY=<YOUR_API_KEY> \
+  agentic-job-scout \
+  --urls "https://careers.adyen.com/" \
+  --keywords "Software Engineer" \
+  --location "Netherlands" \
+  --language "English" \
+  --headless "True"
+```
+
+### 💾 Give Your Agent a Long-Term Memory
+
+Here's the important bit:
+
+```bash
+-v "$HOME/jscout_datastore:/app/datastores"
+```
+
+This mounts a directory on your host machine (`~/jscout_datastore`) into the container at `/app/datastores`.
+
+It is where Agentic Job Scout keeps its learned navigation experiences:
+
+- 🗄️ **SQLite:** Stores successful navigation experiences.
+- 🧬 **ChromaDB:** Stores embedded page states for similarity-based retrieval.
+
+Why does this matter?
+
+Containers are disposable. When you use `--rm`, Docker removes the container after execution. But your mounted datastore directory stays right where it is.
+
+The next time you run Agentic Job Scout, it can access the same SQLite database and ChromaDB vector store. Its previous navigation experiences are still there!
+
+You can even inspect, back up, or reuse the datastore directly from your host machine.
+
+## 🥷 No Docker, No Fear: The Python Way
 
 ### 1. Install dependencies
 
