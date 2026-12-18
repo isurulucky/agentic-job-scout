@@ -204,7 +204,7 @@ Now go make coffee. Your agent has a job to do. ☕
 
 ---
 
-**Tested with Python 3.13.**
+Tested with Python 3.13. Unit and integration test cases can be run with `python -m pytest` command from the repo root.
 
 ### Happy job hunting! 🎯
 
