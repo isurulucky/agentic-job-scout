@@ -57,8 +57,9 @@ class FakeBrowser:
         self.close_error = close_error
         self.contexts: list[FakeContext] = []
         self.closed = False
+        self.version = "1.0.0.0"
 
-    async def new_context(self):
+    async def new_context(self, **kwargs):
         context = FakeContext(FakePage(self.goto_error), self.close_error)
         self.contexts.append(context)
         return context

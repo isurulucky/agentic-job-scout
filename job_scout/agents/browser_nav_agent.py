@@ -10,6 +10,7 @@ from langchain_core.tools import StructuredTool
 from playwright.async_api import async_playwright
 from pydantic import BaseModel
 
+from job_scout.browser_context import new_browser_context
 from job_scout.navigation.nav_result import (
     WebsiteNavigationResult,
     build_result,
@@ -332,7 +333,7 @@ class BrowserNavigationAgent:
         state = _SiteState()
 
         try:
-            context = await browser.new_context()
+            context = await new_browser_context(browser)
             page = await context.new_page()
 
             print(f"\n[*] Navigating to {target_url}...")

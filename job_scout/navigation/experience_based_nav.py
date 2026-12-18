@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from playwright.async_api import async_playwright
 
+from job_scout.browser_context import new_browser_context
 from job_scout.navigation.nav_result import (
     WebsiteNavigationResult,
     build_result,
@@ -191,7 +192,7 @@ class ExperienceBasedNavigator:
 
         try:
             # Start from scratch for every experience attempt.
-            context = await browser.new_context()
+            context = await new_browser_context(browser)
             page = await context.new_page()
 
             await page.goto(
