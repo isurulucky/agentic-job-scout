@@ -215,22 +215,8 @@ export ANTHROPIC_API_KEY="your-api-key"
 Navigate to the project directory and run:
 
 ```bash
-python -m job_scout
+python -m job_scout <ARGS>
 ```
-
-## 🎛️ Command-Line Controls
-
-Give your agent a few instructions before it heads out.
-
-| Argument | Required? | Description | Example |
-|---|---|---|---|
-| `--urls` | ✅ Yes | Comma-separated careers or vacancy website URLs | `https://careers.example.com` |
-| `--keywords` | ✅ Yes | Job titles or search keywords | `Software Engineer` |
-| `--location` | ✅ Yes | Preferred job location | `Netherlands` |
-| `--language` | ✅ Yes | Required vacancy language | `English` |
-| `--headless` | ❌ No | Run the browser without displaying its UI | `True` |
-| `--model` | ❌ No | Select the LLM model | `claude-sonnet-4-6` |
-| `--provider` | ❌ No | Select the LLM provider | `anthropic` |
 
 ### Example: Find Software Engineering Jobs
 
@@ -257,6 +243,20 @@ python -m job_scout \
 ```
 
 Don't forget to set `ANTHROPIC_API_KEY` before running it.
+
+## 🎛️ Command-Line Controls
+
+Give your agent a few instructions before it heads out.
+
+| Argument | Required? | Description | Example |
+|---|---|---|---|
+| `--urls` | ✅ Yes | Comma-separated careers or vacancy website URLs | `https://careers.example.com` |
+| `--keywords` | ✅ Yes | Job titles or search keywords | `Software Engineer` |
+| `--location` | ✅ Yes | Preferred job location | `Netherlands` |
+| `--language` | ✅ Yes | Required vacancy language | `English` |
+| `--headless` | ❌ No | Run the browser without displaying its UI | `True` |
+| `--model` | ❌ No | Select the LLM model | `claude-sonnet-4-6` |
+| `--provider` | ❌ No | Select the LLM provider | `anthropic` |
 
 ## ⏰ Make It a Daily Habit
 
