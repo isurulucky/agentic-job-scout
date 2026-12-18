@@ -260,21 +260,43 @@ Don't forget to set `ANTHROPIC_API_KEY` before running it.
 
 ## ⏰ Make It a Daily Habit
 
-Why remember to look for jobs when your agent can do it for you?
+Why remember to look for jobs when your agent can do it for you? You can schedule Agentic Job Scout as a scheduled job (ex.: a cron job) and let it search for fresh opportunities every morning.
 
-You can schedule Agentic Job Scout as a cron job and let it search for fresh opportunities every morning.
+### 🐳 Docker Way 
 
-For example, to run it every day at **8:00 AM** and append the results to a log file:
+To run it every day at **8:00 AM**, add the following to your crontab:
 
 ```cron
-0 8 * * * cd /absolute/path/to/project && /absolute/path/to/venv/bin/python -m job_scout --urls "https://catawiki.careers/vacancies,https://careers.adyen.com/" --keywords "Software Engineer" --location "Europe" --language "English" --headless "True" >> /absolute/path/to/jobscout.log 2>&1
+0 8 * * * docker run --rm \
+  -v "$HOME/jscout_datastore:/app/datastores" \
+  -e OPENAI_API_KEY="YOUR_API_KEY" \
+  agentic-job-scout \
+  --urls "https://catawiki.careers/vacancies,https://careers.adyen.com/" \
+  --keywords "Software Engineer" \
+  --location "Europe" \
+  --language "English" \
+  --headless "True" >> "$HOME/jobscout.log" 2>&1
+```
+
+The mounted datastore ensures your SQLite database and ChromaDB vector store persist across runs. Your agent picks up right where it left off!
+
+### ⚔️ Python Way
+
+Prefer running directly from your Python environment? No problem!
+
+```cron
+export OPENAI_API_KEY="your-api-key"
+0 8 * * * cd /absolute/path/to/project && /absolute/path/to/venv/bin/python -m job_scout \
+  --urls "https://catawiki.careers/vacancies,https://careers.adyen.com/" \
+  --keywords "Software Engineer" \
+  --location "Europe" \
+  --language "English" \
+  --headless "True" >> /absolute/path/to/jobscout.log 2>&1
 ```
 
 Replace the project and virtual environment paths with your own.
 
 Now go make coffee. Your agent has a job to do. ☕
-
----
 
 Tested with Python 3.13. Unit and integration test cases can be run with `python -m pytest` command from the repo root.
 
